@@ -13,10 +13,12 @@ var incomingFromRE = regexp.MustCompile(`(?i)\bdari\b\s+(.+?)(?:\s+pada|\s+sebes
 var paymentToRE = regexp.MustCompile(`(?i)\b(?:kepada|ke)\b\s+(.+?)(?:\s+pada|\s+sebesar|\.|$)`)
 var bayarInstanMerchantRE = regexp.MustCompile(`(?i)(?:bayar\s+instan[^\w]+)?pembayaran\s+([a-z0-9]+)\s+kamu\s+sebesar`)
 var (
-	seaTransferAmountRE = regexp.MustCompile(`(?i)(?:jumlah\s+transfer|total\s+transfer|nominal)\s*(?:rp\s*)?([\d.,]+)`)
-	seaReceiptDariRE    = regexp.MustCompile(`(?i)\bdari\b\s*[:\-]?\s*(.+?)(?:\s*>\s*|\s*\r?\n|\s+seabank:|\s+ke\b|\s+jumlah\b|$)`)
-	seaReceiptKeRE      = regexp.MustCompile(`(?i)\bke\b\s*[:\-]?\s*(.+?)(?:\s*>\s*|\s*\r?\n|\s+seabank:|\s+jumlah\b|\s+no\.|\s+waktu|$)`)
-	seaReceiptCatatanRE = regexp.MustCompile(`(?i)\bcatatan\b\s*[:\-]?\s*([^\r\n]+?)(?:\s*\r?\n|\s+butuh\b|$)`)
+	seaTransferAmountRE        = regexp.MustCompile(`(?i)(?:jumlah\s+transfer|total\s+transfer|nominal)\s*(?:rp\s*)?([\d.,]+)`)
+	seaReceiptDariRE           = regexp.MustCompile(`(?i)\bdari\b\s*[:\-]?\s*(.+?)(?:\s*>\s*|\s*\r?\n|\s+seabank:|\s+ke\b|\s+jumlah\b|$)`)
+	seaReceiptKeRE             = regexp.MustCompile(`(?i)\bke\b\s*[:\-]?\s*(.+?)(?:\s*>\s*|\s*\r?\n|\s+seabank:|\s+jumlah\b|\s+no\.|\s+waktu|$)`)
+	seaReceiptCatatanRE        = regexp.MustCompile(`(?i)\bcatatan\b\s*[:\-]?\s*([^\r\n]+?)(?:\s*\r?\n|\s+butuh\b|$)`)
+	seaReceiptInstantPaymentRE = regexp.MustCompile(`(?i)\bmetode\s+transaksi\s*:?\s*seabank\s+bayar\s+instan\b`)
+	seaReceiptPaymentProductRE = regexp.MustCompile(`(?i)\b(?:product|produk)\s*:?\s*(pembayaran\s+qris|(?:pembayaran\s+)?shopee\s*food)\b`)
 )
 
 func cleanReceiptParty(val string) string {
@@ -53,6 +55,18 @@ func (seaBankParser) Parse(input Input) (*Result, error) {
 			amount = seaBankAmount(text)
 		}
 		if amount > 0 {
+			if product := capture(seaReceiptPaymentProductRE, text); product != "" && seaReceiptInstantPaymentRE.MatchString(text) {
+				return &Result{
+					Type:              "expense",
+					Amount:            amount,
+					SourceAccountName: "SeaBank",
+					CategoryName:      "Belum Dikategorikan",
+					Description:       product + " via SeaBank Bayar Instan",
+					ParseStatus:       "AUTO",
+					Confidence:        0.98,
+				}, nil
+			}
+
 			sender := cleanReceiptParty(capture(seaReceiptDariRE, text))
 			recipient := cleanReceiptParty(capture(seaReceiptKeRE, text))
 

@@ -179,7 +179,7 @@ func TestMustParseRegressionCases(t *testing.T) {
 			input: Input{
 				SourceApp: "Transaksi",
 				Title:     "Rincian Transaksi",
-				Text: "Rp 14.000\nDari Dhevia Leuys Thiaqufyan >\nSeaBank: 901886978210\nKe Muhammad Ikhlas Ramadhan\nSeaBank: 901647608380\nJumlah Transfer Rp 14.000\nNo. Transaksi 2026100843509676168114724\nWaktu Transaksi 08 Okt 2026, 17:52\nCatatan\nTakoyaki\nButuh Bantuan?",
+				Text:      "Rp 14.000\nDari Dhevia Leuys Thiaqufyan >\nSeaBank: 901886978210\nKe Muhammad Ikhlas Ramadhan\nSeaBank: 901647608380\nJumlah Transfer Rp 14.000\nNo. Transaksi 2026100843509676168114724\nWaktu Transaksi 08 Okt 2026, 17:52\nCatatan\nTakoyaki\nButuh Bantuan?",
 			},
 			typ:         "income",
 			amount:      14000,
@@ -192,7 +192,7 @@ func TestMustParseRegressionCases(t *testing.T) {
 			input: Input{
 				SourceApp: "Transaksi",
 				Title:     "Rincian Transaksi",
-				Text: "Rp 23.500\nDari Muhammad Ikhlas Ramadhan\nSeaBank: 901647608380\nKe Dhevia Leuys Thiaqufyan >\nSeaBank: 901886978210\nJumlah Transfer Rp 23.500\nNo. Transaksi 2026100843509679643981061\nWaktu Transaksi 08 Okt 2026, 20:04\nButuh Bantuan?",
+				Text:      "Rp 23.500\nDari Muhammad Ikhlas Ramadhan\nSeaBank: 901647608380\nKe Dhevia Leuys Thiaqufyan >\nSeaBank: 901886978210\nJumlah Transfer Rp 23.500\nNo. Transaksi 2026100843509679643981061\nWaktu Transaksi 08 Okt 2026, 20:04\nButuh Bantuan?",
 			},
 			typ:      "expense",
 			amount:   23500,
@@ -252,6 +252,36 @@ func TestMustParseRegressionCases(t *testing.T) {
 			}
 			if tt.description != "" && got.Description != tt.description {
 				t.Fatalf("got description %q, want %q", got.Description, tt.description)
+			}
+		})
+	}
+}
+
+func TestSeaBankBayarInstanReceipt(t *testing.T) {
+	tests := []struct {
+		name        string
+		product     string
+		typ         string
+		destination string
+	}{
+		{name: "QRIS payment", product: "Product\nPembayaran QRIS", typ: "expense"},
+		{name: "ShopeeFood payment", product: "Produk: Pembayaran ShopeeFood", typ: "expense"},
+		{name: "ShopeePay top up", product: "Product\nTop Up ShopeePay", typ: "transfer", destination: "ShopeePay"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(Input{
+				SourceApp: "Transaksi",
+				Title:     "Rincian Transaksi",
+				Text: "Rp 6.500\nDari\nIkhlas\nSeaBank: 1000000000\nKe\nShopeePay\nUsername: contoh\n" +
+					"Jumlah Transfer\nRp 6.500\nNo. Transaksi 1000000000000\nMetode Transaksi\nSeaBank Bayar Instan\n" +
+					tt.product + "\nWaktu Transaksi\n02 Des 2026, 07:59\nButuh Bantuan?",
+			})
+			if err != nil || got == nil {
+				t.Fatalf("got %#v, err %v", got, err)
+			}
+			if got.Type != tt.typ || got.Amount != 6500 || got.SourceAccountName != "SeaBank" || got.DestinationAccountName != tt.destination {
+				t.Fatalf("unexpected result %#v", got)
 			}
 		})
 	}
@@ -481,6 +511,3 @@ func TestGenericMelakukanTransfer(t *testing.T) {
 		t.Fatalf("unexpected values: %#v", got)
 	}
 }
-
-
-
