@@ -81,15 +81,20 @@ func (s *Service) Create(
 	ctx context.Context,
 	input CreateInput,
 ) (Notification, error) {
+	created, _, err := s.createWithFingerprint(ctx, input)
+	return created, err
+}
+
+func (s *Service) createWithFingerprint(ctx context.Context, input CreateInput) (Notification, string, error) {
 	input.SourceApp = strings.TrimSpace(input.SourceApp)
 	input.Body = strings.TrimSpace(input.Body)
 
 	if input.SourceApp == "" {
-		return Notification{}, ErrSourceAppRequired
+		return Notification{}, "", ErrSourceAppRequired
 	}
 
 	if input.Body == "" {
-		return Notification{}, ErrBodyRequired
+		return Notification{}, "", ErrBodyRequired
 	}
 
 	receivedAt := time.Now()
@@ -100,7 +105,7 @@ func (s *Service) Create(
 			input.ReceivedAt,
 		)
 		if err != nil {
-			return Notification{}, ErrInvalidReceivedAt
+			return Notification{}, "", ErrInvalidReceivedAt
 		}
 
 		receivedAt = parsedTime
@@ -133,17 +138,27 @@ func (s *Service) Create(
 
 		if errors.As(err, &pgErr) &&
 			pgErr.Code == "23505" {
-			return Notification{}, ErrDuplicate
+			return Notification{}, fingerprint, ErrDuplicate
 		}
 
-		return Notification{}, err
+		return Notification{}, fingerprint, err
 	}
 
-	return created, nil
+	return created, fingerprint, nil
 }
 
 func (s *Service) Ingest(ctx context.Context, input CreateInput) (IngestionResult, error) {
-	raw, err := s.Create(ctx, input)
+	raw, fingerprint, err := s.createWithFingerprint(ctx, input)
+	if errors.Is(err, ErrDuplicate) {
+		raw, err = s.repository.GetByFingerprint(ctx, fingerprint)
+		if err != nil {
+			return IngestionResult{}, err
+		}
+		if raw.Status == "failed" {
+			return s.process(ctx, raw)
+		}
+		return IngestionResult{RawNotificationID: raw.ID, Status: "duplicate", TransactionID: raw.TransactionID}, nil
+	}
 	if err != nil {
 		return IngestionResult{}, err
 	}

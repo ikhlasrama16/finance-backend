@@ -506,4 +506,14 @@ func TestProcessAIFallbackWhenDeterministicParserReturnsNil(t *testing.T) {
 	}
 }
 
+func TestAIFallbackCannotOverrideDeterministicAccount(t *testing.T) {
+	merged := mergeAIFallbackResult(
+		&parser.Result{Type: "expense", SourceAccountName: "Bank Jago"},
+		&parser.Result{Type: "expense", Amount: 50000, SourceAccountName: "Mandiri", Merchant: "SPBU 4455203"},
+	)
+	if merged.SourceAccountName != "Bank Jago" || merged.Merchant != "SPBU 4455203" {
+		t.Fatalf("expected AI merchant with deterministic Jago account, got %#v", merged)
+	}
+}
+
 func mustTime(value string) (result time.Time) { result, _ = time.Parse(time.RFC3339, value); return }

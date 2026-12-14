@@ -23,18 +23,7 @@ func (s *Service) process(ctx context.Context, raw Notification) (IngestionResul
 	}
 	if (parsed == nil || (!parsed.Ignore && strings.TrimSpace(parsed.Merchant) == "" && strings.TrimSpace(parsed.Description) == "")) && s.aiParser != nil {
 		if aiResult, aiErr := s.aiParser.ParseNotification(ctx, input); aiErr == nil && aiResult != nil && !aiResult.Ignore && aiResult.Amount > 0 {
-			if parsed != nil {
-				if aiResult.SourceAccountName == "" {
-					aiResult.SourceAccountName = parsed.SourceAccountName
-				}
-				if aiResult.DestinationAccountName == "" {
-					aiResult.DestinationAccountName = parsed.DestinationAccountName
-				}
-				if aiResult.Type == "" {
-					aiResult.Type = parsed.Type
-				}
-			}
-			parsed = aiResult
+			parsed = mergeAIFallbackResult(parsed, aiResult)
 			parserName = "ai_parser"
 		}
 	}
@@ -88,6 +77,25 @@ func (s *Service) process(ctx context.Context, raw Notification) (IngestionResul
 		Account:           accountName,
 		Description:       parsed.Description,
 	}, nil
+}
+
+func mergeAIFallbackResult(deterministic, aiResult *parser.Result) *parser.Result {
+	if deterministic == nil {
+		return aiResult
+	}
+	// Deterministic account detection is authoritative. AI may enrich an
+	// incomplete parse, but an acquirer mentioned in receipt text must not
+	// replace the account resolved from the source app.
+	if deterministic.SourceAccountName != "" {
+		aiResult.SourceAccountName = deterministic.SourceAccountName
+	}
+	if deterministic.DestinationAccountName != "" {
+		aiResult.DestinationAccountName = deterministic.DestinationAccountName
+	}
+	if aiResult.Type == "" {
+		aiResult.Type = deterministic.Type
+	}
+	return aiResult
 }
 
 func (s *Service) failed(ctx context.Context, raw Notification, reason, parserName string) (IngestionResult, error) {

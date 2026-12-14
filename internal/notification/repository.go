@@ -154,3 +154,30 @@ func (r *Repository) List(ctx context.Context, limit int) ([]Notification, error
 	}
 	return notifications, nil
 }
+
+func (r *Repository) GetByFingerprint(ctx context.Context, fingerprint string) (Notification, error) {
+	var notification Notification
+	err := r.db.QueryRow(ctx, `
+		SELECT id, source_app, title, body, received_at, status, parser_name,
+			raw_payload, fingerprint, error_message, transaction_id, created_at
+		FROM raw_notifications
+		WHERE fingerprint = $1
+	`, fingerprint).Scan(
+		&notification.ID,
+		&notification.SourceApp,
+		&notification.Title,
+		&notification.Body,
+		&notification.ReceivedAt,
+		&notification.Status,
+		&notification.ParserName,
+		&notification.RawPayload,
+		&notification.Fingerprint,
+		&notification.ErrorMessage,
+		&notification.TransactionID,
+		&notification.CreatedAt,
+	)
+	if err != nil {
+		return Notification{}, fmt.Errorf("get notification by fingerprint: %w", err)
+	}
+	return notification, nil
+}

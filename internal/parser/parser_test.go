@@ -457,6 +457,37 @@ func TestJagoPaymentUsesTransactionAmountWhenFundingSourceHasAccountNumber(t *te
 	}
 }
 
+func TestJagoCardReceiptsUseJagoAccountAndMerchantAmount(t *testing.T) {
+	tests := []struct {
+		name, body, merchant string
+		amount               int64
+	}{
+		{
+			name:     "laundry acquired by BTN",
+			body:     "CLEANMAXX LAUNDRY\nBNGNTPN\nBANTUL\n-Rp45.900\nID Transaksi 261212-TRQ2-VU2H3B\nDari Laundry\nSumber Dana 103224057208\nNama Acquirer BTN",
+			merchant: "CLEANMAXX LAUNDRY",
+			amount:   45900,
+		},
+		{
+			name:     "fuel acquired by Mandiri",
+			body:     "SPBU 4455203\nBantul (Kab)\n-Rp50.000\nID Transaksi 261207-CYQE-8CQG8W\nDari Bensin\nSumber Dana 102353904788\nNama Acquirer Bank Mandiri",
+			merchant: "SPBU 4455203",
+			amount:   50000,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(Input{SourceApp: "Jago", Title: "Rincian Transaksi", Text: tt.body})
+			if err != nil || got == nil {
+				t.Fatalf("unexpected result %#v, err %v", got, err)
+			}
+			if got.Type != "expense" || got.Amount != tt.amount || got.SourceAccountName != "Bank Jago" || got.Merchant != tt.merchant {
+				t.Fatalf("unexpected parsed card receipt: %#v", got)
+			}
+		})
+	}
+}
+
 func TestJagoIncomingFundsFromExternal(t *testing.T) {
 	tests := []struct {
 		name, text, sender string
