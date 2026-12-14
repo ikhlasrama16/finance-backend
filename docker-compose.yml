@@ -31,6 +31,7 @@ services:
       - INTERNAL_API_URL=http://finance-api:8080
       - AUTH_SECRET=my-custom-super-secret-key-32-chars-long
       - ADMIN_PASSWORD=admin123
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
       - NODE_ENV=production
       - PORT=3000
     expose:
