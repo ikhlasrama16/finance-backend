@@ -7,7 +7,11 @@ import (
 
 type jagoParser struct{}
 
-var jagoAmountRE = regexp.MustCompile(`(?i)(?:transfer|uang|dana|sebesar|senilai|pembayaran)\s*(?:rp\s*)?([\d.,]+)`)
+// "dana" is intentionally excluded as an amount marker: notifications and
+// OCR receipts often contain "Sumber Dana <account number>" before the real
+// transaction amount. Matching that label used to turn the account number
+// into a very large transaction amount.
+var jagoAmountRE = regexp.MustCompile(`(?i)(?:transfer|uang|sebesar|senilai|pembayaran)\s*(?:rp\s*)?([\d.,]+)`)
 var jagoPaymentToRE = regexp.MustCompile(`(?i)\b(?:kepada|ke|dikirim ke)\b\s+(.+?)(?:\s+pada|\s+sebesar|\.|\bbutuh\b|$)`)
 var jagoIncomingFromRE = regexp.MustCompile(`(?i)\bdari\b\s+(.+?)(?:\s+pada|\s+sebesar|\.|\bke\b|\bbutuh\b|$)`)
 

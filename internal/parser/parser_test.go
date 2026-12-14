@@ -443,6 +443,20 @@ func TestJagoTransferOutToOwnedAccount(t *testing.T) {
 	}
 }
 
+func TestJagoPaymentUsesTransactionAmountWhenFundingSourceHasAccountNumber(t *testing.T) {
+	got, err := Parse(Input{
+		SourceApp: "Jago",
+		Title:     "Pembayaran Berhasil",
+		Text:      "Transaksi berhasil. Sumber Dana 103224057208. Pembayaran Rp45.900 ke CLEANMAXXX LAUNDRY.",
+	})
+	if err != nil || got == nil {
+		t.Fatalf("unexpected result %#v, err %v", got, err)
+	}
+	if got.Type != "expense" || got.Amount != 45900 || got.SourceAccountName != "Bank Jago" {
+		t.Fatalf("expected Rp45.900 expense from Bank Jago, got %#v", got)
+	}
+}
+
 func TestJagoIncomingFundsFromExternal(t *testing.T) {
 	tests := []struct {
 		name, text, sender string

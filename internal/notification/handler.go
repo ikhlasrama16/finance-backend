@@ -56,10 +56,10 @@ func (h *Handler) Create(
 	case errors.Is(err, ErrDuplicate):
 		writeJSON(
 			w,
-			http.StatusConflict,
+			http.StatusOK,
 			map[string]any{
-				"success": false,
-				"error":   err.Error(),
+				"success": true,
+				"data":    map[string]string{"status": "duplicate"},
 			},
 		)
 		return
