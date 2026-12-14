@@ -477,7 +477,7 @@ func TestJagoCardReceiptsUseJagoAccountAndMerchantAmount(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Parse(Input{SourceApp: "Jago", Title: "Rincian Transaksi", Text: tt.body})
+			got, err := Parse(Input{SourceApp: "ios auto log", Title: "Transaksi berhasil", Text: tt.body})
 			if err != nil || got == nil {
 				t.Fatalf("unexpected result %#v, err %v", got, err)
 			}

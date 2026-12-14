@@ -24,8 +24,22 @@ func (jagoParser) CanParse(input Input) bool {
 	if isOwnedAccount(source) {
 		return false
 	}
+	if isJagoCardReceipt(input) {
+		return true
+	}
 	text := strings.ToLower(combinedText(input))
 	return strings.Contains(text, "bank jago") || strings.Contains(text, "kantong utama") || strings.Contains(text, "kantong jago") || strings.Contains(text, "jago")
+}
+
+func isJagoCardReceipt(input Input) bool {
+	text := combinedText(input)
+	if !jagoCardAmountRE.MatchString(text) {
+		return false
+	}
+	normalized := normalizedInput(input)
+	return containsAny(normalized, "sumber dana") &&
+		containsAny(normalized, "id transaksi") &&
+		containsAny(normalized, "nama acquirer")
 }
 
 func jagoExtractAmount(text string) int64 {

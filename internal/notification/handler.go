@@ -3,6 +3,7 @@ package notification
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 )
 
@@ -36,6 +37,7 @@ func (h *Handler) Create(
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(&input); err != nil {
+		log.Printf("[notification] invalid request body: %v", err)
 		writeJSON(
 			w,
 			http.StatusBadRequest,
@@ -79,6 +81,7 @@ func (h *Handler) Create(
 		return
 
 	case err != nil:
+		log.Printf("[notification] ingest error: %v", err)
 		writeJSON(
 			w,
 			http.StatusInternalServerError,
@@ -88,6 +91,9 @@ func (h *Handler) Create(
 			},
 		)
 		return
+	}
+	if result.Status == "failed" {
+		log.Printf("[notification] raw_id=%d status=failed reason=%q", result.RawNotificationID, result.Reason)
 	}
 
 	writeJSON(
