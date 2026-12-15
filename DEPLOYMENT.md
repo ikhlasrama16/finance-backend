@@ -12,6 +12,7 @@ INGEST_API_KEY=...
 OPENROUTER_API_KEY=...
 OPENROUTER_MODEL=openrouter/free
 GROQ_API_KEY=...
+GROQ_REPORT_MODEL=openai/gpt-oss-20b
 CORS_ALLOWED_ORIGINS=https://app.example.com
 # First deployment only; remove AUTH_BOOTSTRAP_PASSWORD after the owner is created.
 AUTH_BOOTSTRAP_EMAIL=owner@example.com
@@ -21,6 +22,8 @@ AUTH_BOOTSTRAP_PASSWORD=use-a-long-unique-password
 `CORS_ALLOWED_ORIGINS` is a comma-separated list. In production, only listed origins receive CORS headers. Keep it empty when browser-origin access is not needed. Secrets must be supplied by the deployment environment and must not be committed.
 
 `GROQ_API_KEY` is passed by Docker Compose to the `finance-web` container for server-side voice transcription and extraction. Do not prefix it with `NEXT_PUBLIC_` or send it from browser storage.
+
+The Go API also uses `GROQ_API_KEY` for financial report analysis. Set `GROQ_REPORT_MODEL` to select a Groq chat model. The default is `openai/gpt-oss-20b`. Notification parsing and category classification retain their OpenRouter configuration.
 
 ## Migration workflow
 

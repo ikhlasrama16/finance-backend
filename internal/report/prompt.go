@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const promptVersion = "v2"
+const promptVersion = "v3"
 
 const systemPrompt = `Anda adalah asisten analisis keuangan pribadi yang cerdas, objektif, dan suportif. Jawab dalam bahasa Indonesia.
 Gunakan HANYA statistik dan data yang diberikan. Jangan mengarang transaksi atau angka baru, dan jangan mengubah total atau nilai yang telah disediakan.
@@ -32,10 +32,10 @@ type promptData struct {
 	PreviousPeriodExpense    int64           `json:"previous_period_expense"`
 	ExpenseChangeAmount      int64           `json:"expense_change_amount"`
 	ExpenseChangePercentage  float64         `json:"expense_change_percentage"`
-	PreviousPeriodIncome    int64           `json:"previous_period_income,omitempty"`
-	IncomeChangeAmount      int64           `json:"income_change_amount,omitempty"`
-	IncomeChangePercentage  float64         `json:"income_change_percentage,omitempty"`
-	NetCashflowChangeAmount int64           `json:"net_cashflow_change_amount,omitempty"`
+	PreviousPeriodIncome     int64           `json:"previous_period_income,omitempty"`
+	IncomeChangeAmount       int64           `json:"income_change_amount,omitempty"`
+	IncomeChangePercentage   float64         `json:"income_change_percentage,omitempty"`
+	NetCashflowChangeAmount  int64           `json:"net_cashflow_change_amount,omitempty"`
 	ExpenseByCategory        []CategoryTotal `json:"expense_by_category"`
 	IncomeByCategory         []CategoryTotal `json:"income_by_category,omitempty"`
 	TopMerchants             []MerchantTotal `json:"top_merchants"`
@@ -54,10 +54,10 @@ func BuildPrompt(response Response) (string, error) {
 		PreviousPeriodExpense:    response.Comparison.PreviousPeriodExpense,
 		ExpenseChangeAmount:      response.Comparison.ExpenseChangeAmount,
 		ExpenseChangePercentage:  response.Comparison.ExpenseChangePercentage,
-		PreviousPeriodIncome:    response.Comparison.PreviousPeriodIncome,
-		IncomeChangeAmount:      response.Comparison.IncomeChangeAmount,
-		IncomeChangePercentage:  response.Comparison.IncomeChangePercentage,
-		NetCashflowChangeAmount: response.Comparison.NetCashflowChangeAmount,
+		PreviousPeriodIncome:     response.Comparison.PreviousPeriodIncome,
+		IncomeChangeAmount:       response.Comparison.IncomeChangeAmount,
+		IncomeChangePercentage:   response.Comparison.IncomeChangePercentage,
+		NetCashflowChangeAmount:  response.Comparison.NetCashflowChangeAmount,
 		ExpenseByCategory:        response.ExpenseByCategory,
 		IncomeByCategory:         response.IncomeByCategory,
 		TopMerchants:             response.TopMerchants,

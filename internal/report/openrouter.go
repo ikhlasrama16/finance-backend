@@ -16,7 +16,7 @@ const openRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions"
 
 var (
 	ErrAIUnavailable  = errors.New("AI report is unavailable")
-	ErrAIUnconfigured = errors.New("OPENROUTER_API_KEY is not configured")
+	ErrAIUnconfigured = errors.New("AI report is not configured")
 )
 
 type Generator interface {
@@ -24,31 +24,32 @@ type Generator interface {
 	Model() string
 }
 
-type OpenRouterClient struct {
+type ChatClient struct {
 	apiKey   string
 	model    string
 	endpoint string
+	provider string
 	client   *http.Client
 }
 
-func NewOpenRouterClient(apiKey, model string) *OpenRouterClient {
+func NewOpenRouterClient(apiKey, model string) *ChatClient {
 	return NewOpenRouterClientWithEndpoint(apiKey, model, openRouterEndpoint, &http.Client{Timeout: 45 * time.Second})
 }
 
-func NewOpenRouterClientWithEndpoint(apiKey, model, endpoint string, client *http.Client) *OpenRouterClient {
+func NewOpenRouterClientWithEndpoint(apiKey, model, endpoint string, client *http.Client) *ChatClient {
 	model = strings.TrimSpace(model)
 	if model == "" {
-		model = defaultModel
+		model = "openrouter/free"
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 45 * time.Second}
 	}
-	return &OpenRouterClient{apiKey: strings.TrimSpace(apiKey), model: model, endpoint: endpoint, client: client}
+	return &ChatClient{apiKey: strings.TrimSpace(apiKey), model: model, endpoint: endpoint, provider: "OpenRouter", client: client}
 }
 
-func (c *OpenRouterClient) Model() string { return c.model }
+func (c *ChatClient) Model() string { return c.model }
 
-func (c *OpenRouterClient) Generate(ctx context.Context, prompt string) (string, error) {
+func (c *ChatClient) Generate(ctx context.Context, prompt string) (string, error) {
 	if c.apiKey == "" {
 		return "", ErrAIUnconfigured
 	}
@@ -69,11 +70,11 @@ func (c *OpenRouterClient) Generate(ctx context.Context, prompt string) (string,
 		},
 	})
 	if err != nil {
-		return "", fmt.Errorf("encode OpenRouter request: %w", err)
+		return "", fmt.Errorf("encode %s request: %w", c.provider, err)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return "", fmt.Errorf("create OpenRouter request: %w", err)
+		return "", fmt.Errorf("create %s request: %w", c.provider, err)
 	}
 	request.Header.Set("Authorization", "Bearer "+c.apiKey)
 	request.Header.Set("Content-Type", "application/json")
@@ -83,8 +84,7 @@ func (c *OpenRouterClient) Generate(ctx context.Context, prompt string) (string,
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		respBody, _ := io.ReadAll(io.LimitReader(response.Body, 1024))
-		return "", fmt.Errorf("%w: OpenRouter returned HTTP %d: %s", ErrAIUnavailable, response.StatusCode, string(respBody))
+		return "", fmt.Errorf("%w: %s returned HTTP %d", ErrAIUnavailable, c.provider, response.StatusCode)
 	}
 	var payload struct {
 		Choices []struct {
@@ -94,7 +94,7 @@ func (c *OpenRouterClient) Generate(ctx context.Context, prompt string) (string,
 		} `json:"choices"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&payload); err != nil {
-		return "", fmt.Errorf("%w: invalid OpenRouter response", ErrAIUnavailable)
+		return "", fmt.Errorf("%w: invalid %s response", ErrAIUnavailable, c.provider)
 	}
 	if len(payload.Choices) == 0 || strings.TrimSpace(payload.Choices[0].Message.Content) == "" {
 		return "", fmt.Errorf("%w: missing completion content", ErrAIUnavailable)

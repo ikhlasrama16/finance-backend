@@ -42,7 +42,8 @@ func main() {
 		IngestAPIKey: cfg.IngestAPIKey, AppEnv: cfg.AppEnv, CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 		OpenRouterAPIKey: cfg.OpenRouterAPIKey, OpenRouterModel: cfg.OpenRouterModel,
 		OpenRouterClassifierModel: cfg.OpenRouterClassifierModel,
-		AuthBootstrapEmail:        cfg.AuthBootstrapEmail, AuthBootstrapPassword: cfg.AuthBootstrapPassword,
+		GroqAPIKey:                cfg.GroqAPIKey, GroqReportModel: cfg.GroqReportModel,
+		AuthBootstrapEmail: cfg.AuthBootstrapEmail, AuthBootstrapPassword: cfg.AuthBootstrapPassword,
 	})
 
 	log.Printf(

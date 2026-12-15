@@ -16,6 +16,8 @@ type Config struct {
 	OpenRouterAPIKey          string
 	OpenRouterModel           string
 	OpenRouterClassifierModel string
+	GroqAPIKey                string
+	GroqReportModel           string
 	AuthBootstrapEmail        string
 	AuthBootstrapPassword     string
 }
@@ -70,6 +72,10 @@ func Load() Config {
 	if openRouterClassifierModel == "" {
 		openRouterClassifierModel = openRouterModel
 	}
+	groqReportModel := strings.TrimSpace(os.Getenv("GROQ_REPORT_MODEL"))
+	if groqReportModel == "" {
+		groqReportModel = "openai/gpt-oss-20b"
+	}
 	var origins []string
 	for _, origin := range strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",") {
 		if value := strings.TrimSpace(origin); value != "" {
@@ -86,6 +92,8 @@ func Load() Config {
 		OpenRouterAPIKey:          os.Getenv("OPENROUTER_API_KEY"),
 		OpenRouterModel:           openRouterModel,
 		OpenRouterClassifierModel: openRouterClassifierModel,
+		GroqAPIKey:                os.Getenv("GROQ_API_KEY"),
+		GroqReportModel:           groqReportModel,
 		AuthBootstrapEmail:        os.Getenv("AUTH_BOOTSTRAP_EMAIL"),
 		AuthBootstrapPassword:     os.Getenv("AUTH_BOOTSTRAP_PASSWORD"),
 	}

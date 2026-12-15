@@ -31,6 +31,8 @@ type Options struct {
 	OpenRouterAPIKey          string
 	OpenRouterModel           string
 	OpenRouterClassifierModel string
+	GroqAPIKey                string
+	GroqReportModel           string
 	AuthBootstrapEmail        string
 	AuthBootstrapPassword     string
 }
@@ -86,7 +88,7 @@ func NewWithOptions(port string, db *pgxpool.Pool, options Options) *Server {
 	authRepository := auth.NewRepository(db)
 	authService := auth.NewService(authRepository)
 	authHandler := auth.NewHandler(authService, options.AppEnv == "production")
-	reportClient := report.NewOpenRouterClient(options.OpenRouterAPIKey, options.OpenRouterModel)
+	reportClient := report.NewGroqClient(options.GroqAPIKey, options.GroqReportModel)
 	reportService := report.NewService(reportRepository, reportClient)
 	reportHandler := report.NewHandler(reportService)
 	reportV2Service := report.NewV2Service(reportRepository, reportClient)

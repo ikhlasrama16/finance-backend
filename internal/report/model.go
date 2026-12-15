@@ -8,7 +8,7 @@ const (
 	PeriodMonthly = "monthly"
 	PeriodCustom  = "custom"
 
-	defaultModel = "openrouter/free"
+	defaultModel = "openai/gpt-oss-20b"
 )
 
 type Request struct {
