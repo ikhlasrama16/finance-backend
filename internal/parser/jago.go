@@ -24,6 +24,9 @@ func (jagoParser) CanParse(input Input) bool {
 	if isOwnedAccount(source) {
 		return false
 	}
+	if isMandiriMutasi(input) {
+		return false
+	}
 	if isJagoCardReceipt(input) {
 		return true
 	}

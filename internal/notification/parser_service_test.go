@@ -516,4 +516,25 @@ func TestAIFallbackCannotOverrideDeterministicAccount(t *testing.T) {
 	}
 }
 
+func TestAIFallbackMovesAccountWhenTypeFlips(t *testing.T) {
+	t.Run("expense to income moves source to destination", func(t *testing.T) {
+		merged := mergeAIFallbackResult(
+			&parser.Result{Type: "expense", SourceAccountName: "Mandiri"},
+			&parser.Result{Type: "income", Amount: 3551468, Merchant: "JANA DHARMA INDONESIA", Description: "Gaji TAP JDI Des 26"},
+		)
+		if merged.Type != "income" || merged.DestinationAccountName != "Mandiri" || merged.SourceAccountName != "" {
+			t.Fatalf("expected Mandiri moved to DestinationAccountName, got %#v", merged)
+		}
+	})
+	t.Run("income to expense moves destination to source", func(t *testing.T) {
+		merged := mergeAIFallbackResult(
+			&parser.Result{Type: "income", DestinationAccountName: "Mandiri"},
+			&parser.Result{Type: "expense", Amount: 50000, Merchant: "WARUNG"},
+		)
+		if merged.Type != "expense" || merged.SourceAccountName != "Mandiri" || merged.DestinationAccountName != "" {
+			t.Fatalf("expected Mandiri moved to SourceAccountName, got %#v", merged)
+		}
+	})
+}
+
 func mustTime(value string) (result time.Time) { result, _ = time.Parse(time.RFC3339, value); return }

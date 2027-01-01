@@ -11,6 +11,8 @@ var genericMerchantRE = regexp.MustCompile(`(?i)\b(?:kepada|ke)\b\s+(.+?)(?:\s+p
 var genericFromRE = regexp.MustCompile(`(?i)\bdari\b\s+(.+?)(?:\s+pada|\s+sebesar|\.|$)`)
 var genericAtRE = regexp.MustCompile(`(?i)\bdi\b\s+(.+?)(?:\s+sebesar|\.|$)`)
 var genericIncomingFundsRE = regexp.MustCompile(`(?is)\bdana\b.{0,80}\bmasuk\b`)
+var genericSignedPlusRE = regexp.MustCompile(`(?i)\+[ \t]*(?:rp\.?|idr)[ \t]*\d`)
+var genericSignedMinusRE = regexp.MustCompile(`(?i)[-\x{2212}\x{2013}][ \t]*(?:rp\.?|idr)[ \t]*\d`)
 
 func isValidMerchantName(name string) bool {
 	name = strings.TrimSpace(name)
@@ -55,7 +57,7 @@ func (genericParser) Parse(input Input) (*Result, error) {
 	if owned := detectOwnedAccount(merchant); owned != "" {
 		destination = owned
 	}
-	if genericIncomingFundsRE.MatchString(text) || containsAny(normalized, "transfer masuk", "menerima dana", "menerima transfer", "menerima uang", "uang masuk", "saldo bertambah", "isi saldo berhasil", "top up berhasil") || strings.Contains(text, "+Rp") || strings.Contains(text, "+ Rp") {
+	if genericIncomingFundsRE.MatchString(text) || containsAny(normalized, "transfer masuk", "menerima dana", "menerima transfer", "menerima uang", "uang masuk", "saldo bertambah", "isi saldo berhasil", "top up berhasil") || genericSignedPlusRE.MatchString(text) {
 		from := capture(genericFromRE, text)
 		if !isValidMerchantName(from) {
 			from = ""
@@ -71,11 +73,14 @@ func (genericParser) Parse(input Input) (*Result, error) {
 		}
 		return &Result{Type: "expense", Amount: amount, SourceAccountName: sourceIfOwned(source), Merchant: merchant, CategoryName: "Belum Dikategorikan", ParseStatus: "NEEDS_REVIEW", Confidence: 0.82}, nil
 	}
-	if containsAny(normalized, "uang keluar", "pembayaran berhasil", "pembayaran sukses", "transaksi berhasil", "pembelian berhasil", "pembayaran", "qris", "pembelian", "bayar", "payment successful", "debit") || strings.Contains(text, "-Rp") || strings.Contains(text, "- Rp") {
+	if containsAny(normalized, "uang keluar", "pembayaran berhasil", "pembayaran sukses", "pembelian berhasil", "pembayaran", "qris", "pembelian", "bayar", "payment successful", "debit") || genericSignedMinusRE.MatchString(text) {
 		return &Result{Type: "expense", Amount: amount, SourceAccountName: sourceIfOwned(source), Merchant: merchant, CategoryName: "Belum Dikategorikan", ParseStatus: "AUTO", Confidence: 0.78}, nil
 	}
 	if containsAny(normalized, "gaji", "salary", "payroll", "bonus", "pendapatan", "cashback diterima") {
 		return &Result{Type: "income", Amount: amount, DestinationAccountName: sourceIfOwned(source), Merchant: merchant, CategoryName: "Pemasukan", ParseStatus: "AUTO", Confidence: 0.80}, nil
+	}
+	if containsAny(normalized, "transaksi berhasil") {
+		return &Result{Type: "expense", Amount: amount, SourceAccountName: sourceIfOwned(source), Merchant: merchant, CategoryName: "Belum Dikategorikan", ParseStatus: "AUTO", Confidence: 0.78}, nil
 	}
 	return nil, nil
 }

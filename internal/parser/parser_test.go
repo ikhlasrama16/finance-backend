@@ -15,6 +15,7 @@ func TestParseRupiah(t *testing.T) {
 		ok    bool
 	}{
 		{"Rp10.000", 10000, true}, {"Rp100.000", 100000, true}, {"Rp1.250.000", 1250000, true},
+		{"IDR 3.551.468", 3551468, true}, {"IDR 500", 500, true},
 		{"10.000,50", 10001, true}, {"not money", 0, false},
 	}
 	for _, tt := range tests {
@@ -554,5 +555,139 @@ func TestGenericMelakukanTransfer(t *testing.T) {
 	}
 	if got.Type != "expense" || got.Amount != 80000 || got.Merchant != "BUKALAPAK" {
 		t.Fatalf("unexpected values: %#v", got)
+	}
+}
+
+func TestMandiriMutasiIncomingSalaryScreenshot(t *testing.T) {
+	got, err := Parse(Input{
+		SourceApp: "ios auto log",
+		Title:     "Transaksi berhasil",
+		Text: "Transaksi\ne-Statement\n01 Jan 2027\nTransfer Rupiah + IDR 3.551.468 00\n" +
+			"Transfer antar Mandiri\nDARI JANA DHARMA INDONESIA\nGaji TAP JDI Des 26\n" +
+			"Transfer Fee 202612311504558091\nAnda telah mencapai akhir mutasi transaksi bulan ini.",
+	})
+	if err != nil || got == nil {
+		t.Fatalf("unexpected result %#v, err %v", got, err)
+	}
+	if got.Type != "income" ||
+		got.Amount != 3551468 ||
+		got.DestinationAccountName != "Mandiri" ||
+		got.SourceAccountName != "" ||
+		got.Merchant != "JANA DHARMA INDONESIA" ||
+		got.Description != "Gaji TAP JDI Des 26" ||
+		got.CategoryName != "Pemasukan" ||
+		got.ParseStatus != "AUTO" {
+		t.Fatalf("unexpected parsed result: %#v", got)
+	}
+}
+
+func TestMandiriMutasiOCRAmountVariants(t *testing.T) {
+	tests := []struct {
+		name   string
+		amount string
+		want   int64
+	}{
+		{name: "comma cents", amount: "+ IDR 3.551.468,00", want: 3551468},
+		{name: "dot cents", amount: "+ IDR 3.551.468.00", want: 3551468},
+		{name: "fused superscript cents", amount: "+ IDR 3.551.46800", want: 3551468},
+		{name: "unicode superscript cents", amount: "+ IDR 3.551.468⁰⁰", want: 3551468},
+		{name: "missing plus sign with DARI", amount: "IDR 3.551.468 00", want: 3551468},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(Input{
+				SourceApp: "ios auto log",
+				Title:     "Transaksi berhasil",
+				Text:      "Transfer Rupiah " + tt.amount + "\nTransfer antar Mandiri\nDARI JANA DHARMA INDONESIA\nGaji TAP JDI Des 26",
+			})
+			if err != nil || got == nil {
+				t.Fatalf("unexpected result %#v, err %v", got, err)
+			}
+			if got.Type != "income" || got.Amount != tt.want || got.DestinationAccountName != "Mandiri" || got.Merchant != "JANA DHARMA INDONESIA" || got.Description != "Gaji TAP JDI Des 26" {
+				t.Fatalf("unexpected parsed result: %#v", got)
+			}
+		})
+	}
+}
+
+func TestMandiriMutasiOutgoingAndOwnedTransfers(t *testing.T) {
+	tests := []struct {
+		name        string
+		text        string
+		typ         string
+		amount      int64
+		source      string
+		destination string
+		merchant    string
+		category    string
+	}{
+		{
+			name:     "outgoing external expense",
+			text:     "Transfer Rupiah - IDR 50.000 00\nTransfer antar Mandiri\nKE WARUNG MAKAN SEDERHANA\nMakan siang",
+			typ:      "expense",
+			amount:   50000,
+			source:   "Mandiri",
+			merchant: "WARUNG MAKAN SEDERHANA",
+			category: "Belum Dikategorikan",
+		},
+		{
+			name:        "outgoing owned account transfer",
+			text:        "Transfer Rupiah - IDR 50.000 00\nTransfer antar Mandiri\nKE SEABANK\nTop up",
+			typ:         "transfer",
+			amount:      50000,
+			source:      "Mandiri",
+			destination: "SeaBank",
+		},
+		{
+			name:        "incoming owned account transfer",
+			text:        "Transfer Rupiah + IDR 100.000 00\nTransfer antar Mandiri\nDARI SEABANK\nPindah saldo",
+			typ:         "transfer",
+			amount:      100000,
+			source:      "SeaBank",
+			destination: "Mandiri",
+		},
+		{
+			name:        "e-statement without word Mandiri",
+			text:        "Transaksi\ne-Statement\n01 Jan 2027\nTransfer Rupiah + IDR 250.000 00\nDARI PT CONTOH MAJU\nBonus proyek",
+			typ:         "income",
+			amount:      250000,
+			destination: "Mandiri",
+			merchant:    "PT CONTOH MAJU",
+			category:    "Pemasukan",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(Input{
+				SourceApp: "ios auto log",
+				Title:     "Transaksi berhasil",
+				Text:      tt.text,
+			})
+			if err != nil || got == nil {
+				t.Fatalf("unexpected result %#v, err %v", got, err)
+			}
+			if got.Type != tt.typ ||
+				got.Amount != tt.amount ||
+				got.SourceAccountName != tt.source ||
+				got.DestinationAccountName != tt.destination ||
+				(tt.merchant != "" && got.Merchant != tt.merchant) ||
+				(tt.category != "" && got.CategoryName != tt.category) {
+				t.Fatalf("unexpected parsed result: %#v", got)
+			}
+		})
+	}
+}
+
+func TestGenericSignedIDRWithTransaksiBerhasilTitle(t *testing.T) {
+	got, err := Parse(Input{
+		SourceApp: "UnknownApp",
+		Title:     "Transaksi berhasil",
+		Text:      "Dana + IDR 250.000 dari PT CONTOH",
+	})
+	if err != nil || got == nil {
+		t.Fatalf("unexpected result %#v, err %v", got, err)
+	}
+	if got.Type != "income" || got.Amount != 250000 || got.CategoryName != "Pemasukan" {
+		t.Fatalf("unexpected parsed result: %#v", got)
 	}
 }

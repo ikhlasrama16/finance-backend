@@ -7,11 +7,20 @@ import (
 	"strings"
 )
 
-var moneyRE = regexp.MustCompile(`(?i)(?:rp\s*)?\d[\d.]*(?:,\d+)?`)
+var moneyRE = regexp.MustCompile(`(?i)(?:(?:rp\.?|idr)\s*)?\d[\d.]*(?:,\d+)?`)
+
+func stripCurrencyPrefix(s string) (string, bool) {
+	trimmed := strings.TrimSpace(strings.ToLower(s))
+	for _, prefix := range []string{"rp.", "rp", "idr"} {
+		if strings.HasPrefix(trimmed, prefix) {
+			return strings.TrimSpace(strings.TrimPrefix(trimmed, prefix)), true
+		}
+	}
+	return trimmed, false
+}
 
 func parseRupiah(value string) (int64, bool) {
-	s := strings.TrimSpace(strings.ToLower(value))
-	s = strings.TrimSpace(strings.TrimPrefix(s, "rp"))
+	s, _ := stripCurrencyPrefix(value)
 	s = strings.ReplaceAll(s, " ", "")
 	if s == "" {
 		return 0, false
@@ -37,11 +46,12 @@ func parseRupiah(value string) (int64, bool) {
 func extractBestAmount(value string) (int64, bool) {
 	best, found := int64(0), false
 	for _, match := range moneyRE.FindAllString(value, -1) {
-		digits := strings.ReplaceAll(strings.TrimSpace(strings.TrimPrefix(strings.ToLower(match), "rp")), " ", "")
-		if !strings.Contains(match, "rp") && !strings.Contains(match, "Rp") && !strings.Contains(match, "RP") && !strings.Contains(match, "rP") && !strings.Contains(digits, ".") && !strings.Contains(digits, ",") {
+		stripped, hasPrefix := stripCurrencyPrefix(match)
+		digits := strings.ReplaceAll(stripped, " ", "")
+		if !hasPrefix && !strings.Contains(digits, ".") && !strings.Contains(digits, ",") {
 			continue
 		}
-		n, ok := parseRupiah(digits)
+		n, ok := parseRupiah(stripped)
 		if ok && (!found || n > best) {
 			best, found = n, true
 		}

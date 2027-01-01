@@ -86,14 +86,32 @@ func mergeAIFallbackResult(deterministic, aiResult *parser.Result) *parser.Resul
 	// Deterministic account detection is authoritative. AI may enrich an
 	// incomplete parse, but an acquirer mentioned in receipt text must not
 	// replace the account resolved from the source app.
+	if aiResult.Type == "" {
+		aiResult.Type = deterministic.Type
+	}
+	if aiResult.Type == "income" {
+		if deterministic.DestinationAccountName != "" {
+			aiResult.DestinationAccountName = deterministic.DestinationAccountName
+		} else if deterministic.SourceAccountName != "" {
+			aiResult.DestinationAccountName = deterministic.SourceAccountName
+			aiResult.SourceAccountName = ""
+		}
+		return aiResult
+	}
+	if aiResult.Type == "expense" {
+		if deterministic.SourceAccountName != "" {
+			aiResult.SourceAccountName = deterministic.SourceAccountName
+		} else if deterministic.DestinationAccountName != "" {
+			aiResult.SourceAccountName = deterministic.DestinationAccountName
+			aiResult.DestinationAccountName = ""
+		}
+		return aiResult
+	}
 	if deterministic.SourceAccountName != "" {
 		aiResult.SourceAccountName = deterministic.SourceAccountName
 	}
 	if deterministic.DestinationAccountName != "" {
 		aiResult.DestinationAccountName = deterministic.DestinationAccountName
-	}
-	if aiResult.Type == "" {
-		aiResult.Type = deterministic.Type
 	}
 	return aiResult
 }
