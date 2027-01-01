@@ -44,6 +44,9 @@ func (shopeePayParser) CanParse(input Input) bool {
 	if isMandiriMutasi(input) {
 		return false
 	}
+	if isJagoReceipt(input) {
+		return false
+	}
 	text := strings.ToLower(combinedText(input))
 	return strings.Contains(text, "shopeepay") || (strings.Contains(text, "rincian pembayaran") && (strings.Contains(text, "shopee") || strings.Contains(text, "bayar ke")))
 }

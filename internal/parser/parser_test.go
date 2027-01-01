@@ -691,3 +691,97 @@ func TestGenericSignedIDRWithTransaksiBerhasilTitle(t *testing.T) {
 		t.Fatalf("unexpected parsed result: %#v", got)
 	}
 }
+
+func TestJagoTransferReceiptFromOwnedSeaBank(t *testing.T) {
+	got, err := Parse(Input{
+		SourceApp: "ios auto log",
+		Title:     "Transaksi berhasil",
+		Text: "14.48\nRincian Transaksi\nMUHAMMAD IKHLAS\nRAMADHAN\nSeabank 901647608380\nMR\n" +
+			"+Rp2.200.000\nID Transaksi\n089002920820\nKe\nKantong Utama\n" +
+			"Tanggal dan Waktu\n1 Januari 2027, 14.47\nCatatan\nKategori\nTabungan\nTersimpan di Kontak",
+	})
+	if err != nil || got == nil {
+		t.Fatalf("unexpected result %#v, err %v", got, err)
+	}
+	if got.Type != "transfer" ||
+		got.Amount != 2200000 ||
+		got.SourceAccountName != "SeaBank" ||
+		got.DestinationAccountName != "Bank Jago" ||
+		got.CategoryName != "" ||
+		got.Description == "Kategori" {
+		t.Fatalf("unexpected parsed result: %#v", got)
+	}
+}
+
+func TestJagoTransferReceiptVariants(t *testing.T) {
+	tests := []struct {
+		name        string
+		text        string
+		typ         string
+		amount      int64
+		source      string
+		destination string
+		merchant    string
+		category    string
+		description string
+	}{
+		{
+			name:        "incoming from external sender using SeaBank",
+			text:        "Rincian Transaksi\nDHEVIA LEUYS THIAQUFYAN\nSeabank 901886978210\n+Rp100.000\nID Transaksi\n089002920821\nKe\nKantong Utama\nTanggal dan Waktu\n1 Januari 2027, 15.00\nCatatan\nBayar makan\nKategori\nPemasukan",
+			typ:         "income",
+			amount:      100000,
+			destination: "Bank Jago",
+			merchant:    "DHEVIA LEUYS THIAQUFYAN",
+			category:    "Pemasukan",
+			description: "Bayar makan",
+		},
+		{
+			name:        "outgoing to own SeaBank",
+			text:        "Rincian Transaksi\nMUHAMMAD IKHLAS RAMADHAN\nSeabank 901647608380\n-Rp500.000\nID Transaksi\n089002920822\nDari\nKantong Utama\nTanggal dan Waktu\n1 Januari 2027, 15.05\nCatatan\nKategori\nTabungan",
+			typ:         "transfer",
+			amount:      500000,
+			source:      "Bank Jago",
+			destination: "SeaBank",
+		},
+		{
+			name:        "outgoing to external person using SeaBank",
+			text:        "Rincian Transaksi\nDHEVIA LEUYS THIAQUFYAN\nSeabank 901886978210\n-Rp75.000\nID Transaksi\n089002920823\nDari\nKantong Utama\nTanggal dan Waktu\n1 Januari 2027, 15.10\nCatatan\nPatungan\nKategori\nKeluarga",
+			typ:         "expense",
+			amount:      75000,
+			source:      "Bank Jago",
+			merchant:    "DHEVIA LEUYS THIAQUFYAN",
+			category:    "Belum Dikategorikan",
+			description: "Patungan",
+		},
+		{
+			name:        "incoming to custom Jago pocket from own Mandiri",
+			text:        "Rincian Transaksi\nMUHAMMAD IKHLAS RAMADHAN\nMandiri 1370012345678\n+Rp1.000.000\nID Transaksi\n089002920824\nKe\nTabungan\nTanggal dan Waktu\n1 Januari 2027, 15.15\nCatatan\nKategori\nTabungan\nTersimpan di Kontak",
+			typ:         "transfer",
+			amount:      1000000,
+			source:      "Mandiri",
+			destination: "Bank Jago",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(Input{
+				SourceApp: "ios auto log",
+				Title:     "Transaksi berhasil",
+				Text:      tt.text,
+			})
+			if err != nil || got == nil {
+				t.Fatalf("unexpected result %#v, err %v", got, err)
+			}
+			if got.Type != tt.typ ||
+				got.Amount != tt.amount ||
+				got.SourceAccountName != tt.source ||
+				got.DestinationAccountName != tt.destination ||
+				(tt.merchant != "" && got.Merchant != tt.merchant) ||
+				got.CategoryName != tt.category ||
+				(tt.description != "" && got.Description != tt.description) ||
+				got.Description == "Kategori" {
+				t.Fatalf("unexpected parsed result: %#v", got)
+			}
+		})
+	}
+}

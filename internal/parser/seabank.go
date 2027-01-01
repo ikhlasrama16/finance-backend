@@ -44,6 +44,9 @@ func (seaBankParser) CanParse(input Input) bool {
 	if isMandiriMutasi(input) {
 		return false
 	}
+	if isJagoReceipt(input) {
+		return false
+	}
 	text := strings.ToLower(combinedText(input))
 	return strings.Contains(text, "seabank")
 }

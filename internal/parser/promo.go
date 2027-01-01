@@ -97,6 +97,7 @@ var transactionIndicators = []string{
 	"rincian pembayaran",
 	"kamu membayar",
 	"rincian transaksi",
+	"id transaksi",
 	"jumlah transfer",
 	"uang keluar",
 	"pembayaran qris",

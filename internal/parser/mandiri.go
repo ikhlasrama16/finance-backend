@@ -28,7 +28,7 @@ func isMandiriMutasi(input Input) bool {
 	}
 	text := combinedText(input)
 	lowerText := strings.ToLower(text)
-	if isJagoCardReceipt(input) || strings.Contains(lowerText, "nama acquirer") {
+	if isJagoReceipt(input) || strings.Contains(lowerText, "nama acquirer") {
 		return false
 	}
 	if mandiriSignedIDRRE.MatchString(text) || strings.Contains(lowerText, "livin") {
@@ -47,7 +47,7 @@ func (mandiriParser) CanParse(input Input) bool {
 		return false
 	}
 	lowerText := strings.ToLower(combinedText(input))
-	if isJagoCardReceipt(input) || strings.Contains(lowerText, "nama acquirer") {
+	if isJagoReceipt(input) || strings.Contains(lowerText, "nama acquirer") {
 		return false
 	}
 	return isMandiriMutasi(input) || strings.Contains(lowerText, "mandiri")
