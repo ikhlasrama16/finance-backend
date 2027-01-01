@@ -20,12 +20,12 @@ func RequireSessionOrAPIKey(service *Service, apiKey string) func(http.Handler) 
 				next.ServeHTTP(w, r)
 				return
 			}
-			cookie, err := r.Cookie(SessionCookieName)
-			if err != nil {
+			token := sessionTokenFromRequest(r)
+			if token == "" {
 				unauthorized(w)
 				return
 			}
-			user, found, err := service.Authenticate(r.Context(), cookie.Value)
+			user, found, err := service.Authenticate(r.Context(), token)
 			if err != nil || !found {
 				unauthorized(w)
 				return
@@ -35,12 +35,28 @@ func RequireSessionOrAPIKey(service *Service, apiKey string) func(http.Handler) 
 	}
 }
 
+func bearerToken(r *http.Request) string {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if auth == "" {
+		return ""
+	}
+	parts := strings.SplitN(auth, " ", 2)
+	if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+		return strings.TrimSpace(parts[1])
+	}
+	return ""
+}
+
+func sessionTokenFromRequest(r *http.Request) string {
+	if cookie, err := r.Cookie(SessionCookieName); err == nil && strings.TrimSpace(cookie.Value) != "" {
+		return strings.TrimSpace(cookie.Value)
+	}
+	return bearerToken(r)
+}
+
 func checkAPIKey(r *http.Request, apiKey string) bool {
-	if auth := r.Header.Get("Authorization"); auth != "" {
-		parts := strings.SplitN(auth, " ", 2)
-		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") && parts[1] == apiKey {
-			return true
-		}
+	if token := bearerToken(r); token != "" && token == apiKey {
+		return true
 	}
 	if headerKey := r.Header.Get("X-API-Key"); headerKey != "" && headerKey == apiKey {
 		return true

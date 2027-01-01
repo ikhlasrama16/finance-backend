@@ -35,12 +35,12 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setCookie(w, session.Token, session.ExpiresAt)
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": session.User})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": session.User, "token": session.Token})
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(SessionCookieName); err == nil {
-		_ = h.service.Logout(r.Context(), cookie.Value)
+	if token := sessionTokenFromRequest(r); token != "" {
+		_ = h.service.Logout(r.Context(), token)
 	}
 	h.setCookie(w, "", time.Unix(0, 0))
 	w.WriteHeader(http.StatusNoContent)

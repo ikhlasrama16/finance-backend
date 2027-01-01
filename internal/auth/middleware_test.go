@@ -47,3 +47,42 @@ func TestRequireSessionProtectsAPIAndAllowsIngest(t *testing.T) {
 		t.Fatalf("invalid bearer status=%d", response.Code)
 	}
 }
+
+func TestRequireSessionAcceptsBearerSessionTokenAndLogoutRevokesIt(t *testing.T) {
+	repo := &memoryRepository{users: map[string]storedUser{}, sessions: map[string]Session{}}
+	service := NewService(repo)
+	if _, err := service.EnsureBootstrapUser(t.Context(), "owner@example.com", "super-secret-pass"); err != nil {
+		t.Fatalf("bootstrap user: %v", err)
+	}
+	session, err := service.Login(t.Context(), LoginInput{Email: "owner@example.com", Password: "super-secret-pass"})
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+
+	handler := NewHandler(service, false)
+	protectedMe := RequireSessionOrAPIKey(service, "ingest-key")(http.HandlerFunc(handler.Me))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	req.Header.Set("Authorization", "Bearer "+session.Token)
+	res := httptest.NewRecorder()
+	protectedMe.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("expected 200 with bearer session token, got %d: %s", res.Code, res.Body.String())
+	}
+
+	logoutReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	logoutReq.Header.Set("Authorization", "Bearer "+session.Token)
+	logoutRes := httptest.NewRecorder()
+	handler.Logout(logoutRes, logoutReq)
+	if logoutRes.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 on logout, got %d", logoutRes.Code)
+	}
+
+	afterLogoutReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	afterLogoutReq.Header.Set("Authorization", "Bearer "+session.Token)
+	afterLogoutRes := httptest.NewRecorder()
+	protectedMe.ServeHTTP(afterLogoutRes, afterLogoutReq)
+	if afterLogoutRes.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after logout, got %d", afterLogoutRes.Code)
+	}
+}
